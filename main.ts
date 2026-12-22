@@ -18,8 +18,21 @@ const ENTRY_NAME = "boost-x-daily-20261221-2000";
 const botDir: string = process.env.MAKEFUN_BOT_DIR ?? ".";
 const outputDir: string = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
-const raw: Buffer = readFileSync(join(botDir, "POSTS.json"));
-const parsed: unknown = JSON.parse(raw.toString("utf8"));
+let raw: Buffer;
+try {
+  raw = readFileSync(join(botDir, "POSTS.json"));
+} catch (cause) {
+  throw new Error(
+    `cannot read POSTS.json in bot directory ${botDir}: ${String(cause)}`,
+  );
+}
+
+let parsed: unknown;
+try {
+  parsed = JSON.parse(raw.toString("utf8"));
+} catch (cause) {
+  throw new Error(`POSTS.json is not valid JSON: ${String(cause)}`);
+}
 
 const posts: unknown =
   parsed !== null && typeof parsed === "object"
@@ -40,6 +53,11 @@ for (const post of posts) {
     throw new Error(`not an X post address: ${String(post)}`);
   }
   const id: string = post.slice(post.lastIndexOf("/") + 1);
+  // X status ids are plain decimal snowflakes: no leading zero, and
+  // far shorter than the address pattern alone would allow.
+  if (id.length > 25 || (id.length > 1 && id.startsWith("0"))) {
+    throw new Error(`implausible X status id in POSTS.json: ${id}`);
+  }
   if (seenIds.has(id)) {
     throw new Error(`duplicate post id in POSTS.json: ${id}`);
   }
